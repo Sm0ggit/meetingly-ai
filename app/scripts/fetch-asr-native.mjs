@@ -1,5 +1,5 @@
 // Downloads the transcribe.cpp native library (on-device speech recognition) for every
-// platform into vendor/transcribe/<os>-<arch>. Run once after cloning: npm run fetch:asr
+// target into vendor/transcribe/<os>-<arch>. Run once after cloning: npm run fetch:asr
 import { execSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -7,11 +7,9 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const VERSION = "0.2.4"
+// Windows only: macOS and Linux builds are off in this fork.
 const TARGETS = {
-  "win-x64": "windows-x86_64-cpu-vulkan",
-  "mac-arm64": "macos-arm64-metal",
-  "mac-x64": "macos-x86_64-cpu",
-  "linux-x64": "linux-x86_64-cpu-vulkan"
+  "win-x64": "windows-x86_64-cpu-vulkan"
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 for (const [dir, asset] of Object.entries(TARGETS)) {

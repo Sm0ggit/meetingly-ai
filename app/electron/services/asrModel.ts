@@ -8,7 +8,7 @@ export interface ModelSpec {
   file: string
   bytes: number
   sha256: string
-  /** Our mirror first, then the original. */
+  /** Download sources: only the original on Hugging Face (the meetinglyai.com mirror was removed). */
   urls: readonly string[]
 }
 
@@ -16,7 +16,7 @@ const spec = (file: string, repo: string, bytes: number, sha256: string): ModelS
   file,
   bytes,
   sha256,
-  urls: [`https://meetinglyai.com/download/models/${file}`, `https://huggingface.co/handy-computer/${repo}/resolve/main/${file}`]
+  urls: [`https://huggingface.co/handy-computer/${repo}/resolve/main/${file}`]
 })
 
 /**

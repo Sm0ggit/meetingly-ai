@@ -169,7 +169,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   listen: "Start / pause / resume listening",
   chat: "Toggle chat",
   screenshot: "Analyze the screen in chat",
-  dashboard: "Open the web dashboard",
+  dashboard: "Open settings",
   moveLeft: "Move toolbar left",
   moveRight: "Move toolbar right",
   moveUp: "Move toolbar up",
@@ -199,8 +199,6 @@ export interface Settings {
   prompts: Prompt[]
   activePromptId: string | null
   shortcuts: Shortcuts
-  /** Linked account for sync; null when the app runs standalone. */
-  cloud: import("./cloud").CloudAccount | null
   /** The user's own OpenAI-compatible endpoint; when set, AI requests go there instead of the relay. Never synced. */
   ownKey: OwnKey | null
 }
@@ -229,6 +227,7 @@ export interface OwnKeyInput {
 
 /** One-click endpoints in the own-key form. Ollama runs models on this computer and needs no key. */
 export const OWN_KEY_PRESETS = [
+  { label: "Claude", baseUrl: "https://api.anthropic.com/v1" },
   { label: "OpenAI", baseUrl: "https://api.openai.com/v1" },
   { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1" },
   { label: "Ollama", baseUrl: "http://localhost:11434/v1" }
@@ -303,7 +302,6 @@ export const DEFAULT_SETTINGS: Settings = {
   prompts: [DEFAULT_PROMPT],
   activePromptId: DEFAULT_PROMPT.id,
   shortcuts: DEFAULT_SHORTCUTS,
-  cloud: null,
   ownKey: null
 }
 
@@ -438,8 +436,6 @@ export type MeetingStatus = "processing" | "completed" | "failed"
 
 export interface Meeting {
   id: string
-  /** Record id on the account service once uploaded. */
-  remoteId?: string
   title: string
   startTime: number
   endTime: number
@@ -456,36 +452,12 @@ export interface Meeting {
   updatedAt: number
 }
 
-/** Plans the relay knows. "guest" is the allowance for builds from before accounts. */
-export type PlanName = "guest" | "free" | "lite" | "pro" | "unlimited"
-
-export interface PlanUsage {
-  answers: number
-  vision: number
-  listening: number
-  reports: number
-}
-
-/** The account's plan and today's usage, as the relay counts it. */
-export interface PlanState {
-  /**
-   * signed-out: no account linked (or its sign-in expired); offline: the relay could not be reached;
-   * own-key: answers go to the user's own endpoint, so the relay's plan doesn't apply.
-   */
-  status: "unknown" | "signed-out" | "ok" | "offline" | "own-key"
-  plan?: PlanName
-  used?: PlanUsage
-  limits?: PlanUsage
-  /** When today's counts reset (midnight UTC). */
-  resetAt?: string
-}
-
 /**
- * Hands-free answering is part of Lite, Pro and Unlimited. With the user's own key it always works (the relay isn't
- * involved); signed out, offline or not known yet, it doesn't. Free users press Answer instead.
+ * Hands-free answering needs an AI to answer with: the user's own key (Claude, OpenAI, OpenRouter) or a local
+ * Ollama. There is no account and no plan.
  */
-export function autoAnswerAllowed(plan: PlanState): boolean {
-  return plan.status === "own-key" || (plan.status === "ok" && (plan.plan === "lite" || plan.plan === "pro" || plan.plan === "unlimited"))
+export function autoAnswerAllowed(settings: { ownKey: unknown } | null | undefined): boolean {
+  return Boolean(settings?.ownKey)
 }
 
 /** What the updater is doing, for the toolbar: installing (the app restarts in a moment), or stuck. */

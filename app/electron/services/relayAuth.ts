@@ -7,7 +7,5 @@ import type { SettingsStore } from "./settings"
  */
 export function relayIdentity(settings: Pick<SettingsStore, "get" | "deviceId" | "appVersion">): Record<string, string> {
   const headers: Record<string, string> = { "X-Device-Id": settings.deviceId(), "X-Meetingly-Client": settings.appVersion() }
-  const token = settings.get().cloud?.token
-  if (token) headers["X-Meetingly-Account"] = token
   return headers
 }

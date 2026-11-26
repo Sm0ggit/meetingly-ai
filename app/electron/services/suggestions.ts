@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events"
 import { QUICK_ACTIONS, type Suggestion, type SuggestionsState } from "../../shared/types"
 import type { ChatService } from "./chat"
-import { describeRelayError, type Llm, type LlmMessage } from "./llm"
+import { describeLlmError, type Llm, type LlmMessage } from "./llm"
 import type { RecordingSession } from "./session"
 import type { SettingsStore } from "./settings"
 import { t } from "../../shared/i18n"
@@ -181,7 +181,7 @@ export class SuggestionService extends EventEmitter {
     } catch (err) {
       if (generation !== this.generation) return
       this.failedAt = Date.now()
-      console.warn("[suggestions] failed:", describeRelayError(err))
+      console.warn("[suggestions] failed:", describeLlmError(err))
     } finally {
       if (generation === this.generation) {
         this.updating = false

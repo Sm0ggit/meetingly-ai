@@ -5,7 +5,6 @@ import { openOwnKeyForm, registerIpc } from "./ipc"
 import { Logger, type LogLevel } from "./services/logger"
 import { captureScreen } from "./services/capture"
 import { ChatService } from "./services/chat"
-import { CloudSync } from "./services/cloud"
 import { Llm } from "./services/llm"
 import { MeetingStore } from "./services/meetings"
 import { ReportGenerator } from "./services/reports"
@@ -17,7 +16,6 @@ import { TranscriptAutosave } from "./services/transcriptFiles"
 import { setLocale } from "../shared/i18n"
 import { autoAnswerAllowed } from "../shared/types"
 import { SuggestionService } from "./services/suggestions"
-import { PlanService } from "./services/plan"
 import { OwnKeyService } from "./services/ownKey"
 import { keychainBox, sealLegacyOwnKey } from "./services/secretBox"
 import { ShortcutManager } from "./shortcuts"
@@ -55,7 +53,7 @@ function bootstrap(): void {
   })
   setLocale(settings.uiLocale())
   const box = keychainBox(safeStorage)
-  const llm = new Llm(settings, undefined, box)
+  const llm = new Llm(settings, box)
   const meetings = new MeetingStore(path.join(userData, "meetings.json"))
   const reports = new ReportGenerator({ llm, meetings, settings })
   const modelDir = process.env.MEETINGLY_MODEL_DIR || path.join(userData, "models")
@@ -82,7 +80,7 @@ function bootstrap(): void {
     reports,
     asrModel,
     refine: (language) => refineModels.forLanguage(language),
-    cloudTranscription: () => plan.getState().plan === "unlimited",
+    cloudTranscription: () => false,
     onFinished: (meeting) => {
       try {
         lastTranscript = autosave.finish(meeting)
@@ -108,23 +106,13 @@ function bootstrap(): void {
     session,
     capture: captureScreen,
     hideForCapture: () => windows.hideForCapture(),
-    canAutoAnswer: () => autoAnswerAllowed(plan.getState())
+    canAutoAnswer: () => autoAnswerAllowed(settings.get())
   })
   const suggestions = new SuggestionService({ settings, llm, session, chat })
 
-  const cloud = new CloudSync({
-    settings,
-    meetings,
-    appVersion: app.getVersion(),
-    // Smoke runs must never pop a browser on the desktop.
-    openExternal: process.env.IGPT_SMOKE ? async () => {} : (url) => shell.openExternal(url),
-    cloudUrl: process.env.IGPT_CLOUD_URL || undefined
-  })
-  const shortcuts = new ShortcutManager({ settings, windows, session, chat, openWeb: () => void cloud.openWeb() })
-  cloud.on("state", (s) => logger.info("cloud", `status ${s.status}`, { email: s.email, error: s.error }))
-  const plan = new PlanService({ settings })
+  const openSettings = () => windows.showPanel("settings")
+  const shortcuts = new ShortcutManager({ settings, windows, session, chat, openSettings })
   const ownKey = new OwnKeyService({ settings, box })
-  plan.on("state", (s) => logger.info("plan", `${s.status} ${s.plan ?? ""}`, { answers: s.used?.answers, limit: s.limits?.answers }))
 
   let lastShortcuts = JSON.stringify(settings.get().shortcuts)
   const applySettings = () => {
@@ -149,7 +137,7 @@ function bootstrap(): void {
     }
     if (process.platform === "darwin") app.dock?.hide()
     installSystemAudioHandler()
-    registerIpc({ settings, windows, session, chat, suggestions, meetings, reports, logger, cloud, plan, ownKey, transcripts })
+    registerIpc({ settings, windows, session, chat, suggestions, meetings, reports, logger, ownKey, transcripts })
     instrument({ logger, settings, session, chat, windows })
     applySettings()
     settings.onChange(applySettings)
@@ -157,12 +145,9 @@ function bootstrap(): void {
     settings.onChange(() => session.syncEngine())
     // A meeting left mid-report by a crash or a quit would sit on "processing" forever.
     void reports.resumeUnfinished()
-    // Reconnect to the linked account, if any. Never blocks startup.
-    void cloud.start().catch((err) => logger.warn("cloud", "start failed", err))
-    if (!process.env.IGPT_SMOKE) plan.start()
     windows.createMain()
     createTray(windows, settings, {
-      openWeb: (page) => void cloud.openWeb(page),
+      openSettings,
       openLogs: () => shell.showItemInFolder(logger.file),
       openTranscripts,
       ownKey: () => openOwnKeyForm(windows)
@@ -180,7 +165,7 @@ function bootstrap(): void {
     const prefetchRefine = () => {
       const s = settings.get()
       // Cloud transcription is Unlimited only: on any other plan the session runs on this computer anyway.
-      const onDevice = s.transcriptionEngine === "local" || s.keepMeetingsLocal || plan.getState().plan !== "unlimited"
+      const onDevice = true
       if (onDevice && asrModel.isReady() && !process.env.IGPT_SMOKE) refineModels.prefetch(s.audioLanguage)
     }
     settings.onChange(prefetchRefine)
@@ -215,7 +200,7 @@ function bootstrap(): void {
         )
       }, 2500)
     }
-    if (process.env.IGPT_SMOKE) void runSmokeTest(process.env.IGPT_SMOKE, { windows, chat, session, settings, cloud, meetings, asrModel })
+    if (process.env.IGPT_SMOKE) void runSmokeTest(process.env.IGPT_SMOKE, { windows, chat, session, settings, meetings, asrModel })
   })
 
   app.on("second-instance", () => windows.centerMain())

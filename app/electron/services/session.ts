@@ -231,7 +231,7 @@ export class RecordingSession extends EventEmitter {
     const language = getLanguage(settings.audioLanguage)
     // Cloud transcription runs through Meetingly's server and is part of Unlimited: on any other plan (or with
     // only an own key) the session stays on this computer, whatever the setting says.
-    const cloudAllowed = (this.deps.cloudTranscription?.() ?? true) && !(settings.ownKey !== null && !settings.cloud)
+    const cloudAllowed = this.deps.cloudTranscription?.() ?? true
     const local = Boolean(this.deps.asrModel) && (settings.transcriptionEngine === "local" || !cloudAllowed || settings.keepMeetingsLocal)
     return { language, local, key: `${language.code}:${local ? "local" : "cloud"}` }
   }

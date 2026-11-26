@@ -4,9 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import type { AddressInfo } from "node:net"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
-import { Llm, describeRelayError } from "../electron/services/llm"
+import { Llm, NoAiConfiguredError, describeLlmError } from "../electron/services/llm"
 import { OwnKeyService, describeOwnKeyError, normalizeBaseUrl, reasoningFor, type SecretBox } from "../electron/services/ownKey"
-import { PlanService } from "../electron/services/plan"
 import { SettingsStore } from "../electron/services/settings"
 
 const dirs: string[] = []
@@ -86,7 +85,7 @@ describe("own key helpers", () => {
     const err = describeOwnKeyError({ status: 401 }, { baseUrl: "https://api.openai.com/v1", model: "x" })
     expect(err.message).toContain("api.openai.com")
     expect(err.message).toMatch(/key/i)
-    expect(describeRelayError(err)).toBe(err.message)
+    expect(describeLlmError(err)).toBe(err.message)
     expect(describeOwnKeyError({ status: 404 }, { baseUrl: base, model: "nope-1" }).message).toContain("nope-1")
   })
 })
@@ -136,7 +135,7 @@ describe("Llm with an own key", () => {
   it("sends requests straight to the endpoint with the user's key and model, without relay headers", async () => {
     const settings = store()
     settings.update({ ownKey: { baseUrl: base, model: "alpha", key: box.encrypt("sk-test") } })
-    const llm = new Llm(settings, "http://127.0.0.1:1", box)
+    const llm = new Llm(settings, box)
     const res = await llm.chat([{ role: "user", content: "hi" }], undefined, "answer")
     expect(res).toEqual({ text: "OK", tokens: 4 })
     expect(seen[0].auth).toBe("Bearer sk-test")
@@ -148,7 +147,7 @@ describe("Llm with an own key", () => {
   it("streams, and words a refusal for the user", async () => {
     const settings = store()
     settings.update({ ownKey: { baseUrl: base, model: "gpt-5.5", key: "" } })
-    const llm = new Llm(settings, "http://127.0.0.1:1", box)
+    const llm = new Llm(settings, box)
     const chunks: string[] = []
     const res = await llm.chat([{ role: "user", content: "hi" }], (d) => chunks.push(d))
     expect(chunks.join("")).toBe("Hello")
@@ -160,13 +159,11 @@ describe("Llm with an own key", () => {
   })
 })
 
-describe("PlanService with an own key", () => {
-  it("reports own-key without asking the relay", async () => {
+describe("Llm without an AI set up", () => {
+  it("refuses with a message the user can act on, and sends nothing", async () => {
     const settings = store()
-    settings.update({ ownKey: { baseUrl: base, model: "alpha", key: "" } })
-    let called = false
-    const plan = new PlanService({ settings, fetch: (async () => ((called = true), new Response("{}"))) as never })
-    expect((await plan.refresh()).status).toBe("own-key")
-    expect(called).toBe(false)
+    const llm = new Llm(settings, box)
+    await expect(llm.chat([{ role: "user", content: "hi" }])).rejects.toBeInstanceOf(NoAiConfiguredError)
+    expect(seen.length).toBe(0)
   })
 })

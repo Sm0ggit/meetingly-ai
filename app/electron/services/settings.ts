@@ -83,8 +83,6 @@ export class SettingsStore extends EventEmitter {
     const settings = this.get()
     return {
       ...settings,
-      // The device token never leaves the main process.
-      cloud: settings.cloud ? { ...settings.cloud, token: "" } : null,
       // Nor does the API key.
       ownKey: settings.ownKey ? { baseUrl: settings.ownKey.baseUrl, model: settings.ownKey.model, hasKey: Boolean(settings.ownKey.key) } : null,
       version: this.meta.version,
@@ -150,13 +148,14 @@ export function normalize(s: Settings): Settings {
     // custom ones stay.
     if (typeof v === "string" && v.trim() !== LEGACY_DEFAULT_SHORTCUTS[key] && v.trim() !== RETIRED_DEFAULT_SHORTCUTS[key]) shortcuts[key] = v.trim()
   }
+  const { cloud: _cloud, ...rest } = s as Settings & { cloud?: unknown }
+  void _cloud
   return {
-    ...s,
+    ...rest,
     deviceId: typeof s.deviceId === "string" && /^[a-zA-Z0-9_-]{8,64}$/.test(s.deviceId) ? s.deviceId : "",
     prompts: prompts.length > 0 ? prompts : [DEFAULT_PROMPT],
     activePromptId,
     shortcuts,
-    cloud: s.cloud && typeof s.cloud.token === "string" && s.cloud.token ? s.cloud : null,
     ownKey:
       s.ownKey && typeof s.ownKey.baseUrl === "string" && /^https?:\/\//i.test(s.ownKey.baseUrl) && typeof s.ownKey.model === "string" && s.ownKey.model
         ? { baseUrl: s.ownKey.baseUrl, model: s.ownKey.model, key: typeof s.ownKey.key === "string" ? s.ownKey.key : "" }

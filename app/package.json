@@ -19,7 +19,6 @@
     "dist:win": "vite build && electron-builder --win",
     "smoke:chat": "node scripts/smoke.mjs chat",
     "smoke:listen": "node scripts/smoke.mjs listen",
-    "smoke:cloud": "node scripts/smoke.mjs cloud",
     "fetch:asr": "node scripts/fetch-asr-native.mjs",
     "smoke:asr": "node scripts/smoke.mjs asr"
   },

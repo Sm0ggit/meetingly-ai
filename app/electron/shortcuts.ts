@@ -12,8 +12,8 @@ interface Deps {
   windows: WindowManager
   session: RecordingSession
   chat: ChatService
-  /** Opens the web dashboard in the browser, signed in. */
-  openWeb: () => void
+  /** Opens the panel on its Settings tab. */
+  openSettings: () => void
 }
 
 /**
@@ -30,7 +30,7 @@ export class ShortcutManager {
       showToolbar: () => windows.centerMain(),
       toggleAll: () => windows.toggleAll(),
       chat: () => windows.togglePanel("answers"),
-      dashboard: () => deps.openWeb(),
+      dashboard: () => deps.openSettings(),
       screenshot: () => {
         windows.showPanel("answers")
         void chat.screenshot().catch(() => {})

@@ -1,8 +1,6 @@
 import OpenAI from "openai"
-import { APP_TOKEN, relayHttpUrl } from "../../shared/relay"
 import { getLanguage, type LanguageCode, type OwnKey } from "../../shared/types"
 import { describeOwnKeyError, PLAIN_BOX, reasoningFor, type SecretBox } from "./ownKey"
-import { relayIdentity } from "./relayAuth"
 import type { SettingsStore } from "./settings"
 import { t } from "../../shared/i18n"
 
@@ -16,73 +14,63 @@ export interface LlmResult {
   tokens: number
 }
 
-/**
- * What a request is for. The relay picks the model for each task from its own config
- * (and falls back on its own), so changing models never needs an app release.
- */
+/** What a request is for (kept for logging and future per-task models). */
 export type LlmTask = "answer" | "auto" | "suggest" | "vision" | "report"
-
-/** The wire format needs a model name; the relay ignores it. */
-const RELAY_MODEL = "relay"
 
 interface Route {
   client: OpenAI
   model: string
-  headers: Record<string, string>
-  /** Set when the request goes to the user's own endpoint. */
-  own: OwnKey | null
+  own: OwnKey
+}
+
+/** Thrown when no AI is set up yet; worded for the person in the interface language. */
+export class NoAiConfiguredError extends Error {
+  readonly ownKey = true
+  constructor() {
+    super(t("No AI is set up yet. Add your own API key (Claude, OpenAI) or Ollama: tray menu, \"Use your own API key…\"."))
+  }
 }
 
 /**
- * Chat and vision through the relay, or straight to the user's own OpenAI-compatible endpoint when one
- * is set. Both speak the OpenAI wire format, so the official client works unchanged.
+ * Chat and vision straight to the user's own OpenAI-compatible endpoint (Claude, OpenAI, OpenRouter or a local
+ * Ollama). There is no Meetingly server in between: without an endpoint, AI requests fail with NoAiConfiguredError.
  */
 export class Llm {
-  private readonly relay: OpenAI
   private own: { signature: string; client: OpenAI } | null = null
 
   constructor(
-    private readonly settings: Pick<SettingsStore, "get" | "deviceId" | "appVersion">,
-    relayUrl = process.env.IGPT_RELAY_URL || undefined,
+    private readonly settings: Pick<SettingsStore, "get">,
     private readonly box: SecretBox = PLAIN_BOX
-  ) {
-    this.relay = new OpenAI({
-      apiKey: APP_TOKEN,
-      baseURL: `${relayHttpUrl(relayUrl)}/v1`,
-      maxRetries: 1,
-      timeout: 90_000
-    })
-  }
+  ) {}
 
   languageInstruction(code?: LanguageCode): string {
     return getLanguage(code ?? this.settings.get().outputLanguage).instruction
   }
 
   /** Read per request: the own key can be set or removed at any time. */
-  private route(task: LlmTask): Route {
+  private route(_task: LlmTask): Route {
     const own = this.settings.get().ownKey
-    if (!own) return { client: this.relay, model: RELAY_MODEL, headers: { ...relayIdentity(this.settings), "X-Meetingly-Task": task }, own: null }
+    if (!own) throw new NoAiConfiguredError()
     const key = own.key ? this.box.decrypt(own.key) : ""
     const signature = `${own.baseUrl}
 ${key}`
     if (this.own?.signature !== signature) {
       this.own = { signature, client: new OpenAI({ apiKey: key || "none", baseURL: own.baseUrl, maxRetries: 1, timeout: 90_000 }) }
     }
-    return { client: this.own.client, model: own.model, headers: {}, own }
+    return { client: this.own.client, model: own.model, own }
   }
 
   /** Chat completion; streams through `onChunk` when provided. */
   async chat(messages: LlmMessage[], onChunk?: (delta: string) => void, task: LlmTask = "answer"): Promise<LlmResult> {
     const route = this.route(task)
-    const params = { model: route.model, messages, ...(route.own ? reasoningFor(route.model) : {}) }
+    const params = { model: route.model, messages, ...reasoningFor(route.model) }
     try {
       if (!onChunk) {
-        const res = await route.client.chat.completions.create(params, { headers: route.headers })
+        const res = await route.client.chat.completions.create(params)
         return { text: res.choices[0]?.message?.content ?? "", tokens: res.usage?.total_tokens ?? 0 }
       }
       const stream = await route.client.chat.completions.create(
-        { ...params, stream: true, stream_options: { include_usage: true } },
-        { headers: route.headers }
+        { ...params, stream: true, stream_options: { include_usage: true } }
       )
       let text = ""
       let tokens = 0
@@ -96,7 +84,7 @@ ${key}`
       }
       return { text, tokens }
     } catch (err) {
-      throw route.own ? describeOwnKeyError(err, route.own) : err
+      throw describeOwnKeyError(err, route.own)
     }
   }
 
@@ -107,7 +95,7 @@ ${key}`
       const res = await route.client.chat.completions.create(
         {
           model: route.model,
-          ...(route.own ? reasoningFor(route.model) : {}),
+          ...reasoningFor(route.model),
           messages: [
             ...(system ? [{ role: "system" as const, content: system }] : []),
             {
@@ -118,77 +106,18 @@ ${key}`
               ]
             }
           ]
-        },
-        { headers: route.headers }
+        }
       )
       return { text: res.choices[0]?.message?.content ?? "", tokens: res.usage?.total_tokens ?? 0 }
     } catch (err) {
-      throw route.own ? describeOwnKeyError(err, route.own) : err
+      throw describeOwnKeyError(err, route.own)
     }
   }
 }
 
-/** Turn relay / network failures into something a person can act on. */
-export function describeRelayError(err: unknown): string {
+/** Turn AI failures into something a person can act on. */
+export function describeLlmError(err: unknown): string {
   // Errors from the user's own endpoint are already worded (see describeOwnKeyError).
-  if (err instanceof Error && (err as { ownKey?: boolean }).ownKey) return err.message
-  const status = (err as { status?: number })?.status
-  // Limits, sign-in and plan errors come with a code; word them in the interface language.
-  const relay = (err as { error?: RelayError })?.error
-  if (relay?.code && relay.message) return relayMessage(relay)
-  const message = err instanceof Error ? err.message : String(err)
-  if (status === 401) return t("This build of Meetingly is no longer accepted by the server. Please update the app.")
-  if (status === 429) return /transcription/i.test(message) ? t("Daily transcription limit reached. Try again tomorrow.") : t("Daily limit reached. Try again tomorrow.")
-  if (status === 402) return t("The service is temporarily out of credits. Try again later.")
-  if (status && status >= 500) return t("The Meetingly server is having trouble. Try again in a minute.")
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed|network|Connection error/i.test(message)) return t("Cannot reach the Meetingly server. Check your internet connection.")
-  return message
-}
-
-interface RelayError {
-  code: string
-  message: string
-  plan?: string | null
-  limit?: number
-  hours?: number
-}
-
-/** The relay's limit and sign-in errors in the interface language (its own English words otherwise). */
-function relayMessage(e: RelayError): string {
-  const upgrade =
-    e.plan === "free"
-      ? ` ${t("Upgrade for more.")}`
-      : e.plan === "lite"
-        ? ` ${t("Upgrade to Pro for more.")}`
-        : e.plan === "pro"
-        ? ` ${t("Upgrade to Unlimited for more.")}`
-        : e.plan === "guest"
-          ? ` ${t("Update Meetingly and sign in to keep going.")}`
-          : ""
-  const n = e.limit ?? 0
-  switch (e.code) {
-    case "account_required":
-      return t("Create a free Meetingly account to use AI answers: click Sign up free at the bottom of the panel.")
-    case "account_unavailable":
-      return t("The account service is unavailable. Try again in a minute.")
-    case "answers_limit":
-      if (e.plan === "unlimited") return t("You've reached today's fair-use limit of answers. It resets at midnight UTC.")
-      return (e.plan === "pro" || e.plan === "lite" ? t("You've used today's {n} answers.", { n }) : t("You've used today's {n} free answers.", { n })) + upgrade
-    case "listening_limit":
-      return t("Live suggestions and auto-answer are paused: today's {hours} hours are used up. Questions you ask still work.", { hours: e.hours ?? "" }) + upgrade
-    case "vision_limit":
-      return t("You've used today's {n} screen analyses.", { n }) + upgrade
-    case "reports_limit":
-      return t("You've used today's {n} meeting reports.", { n }) + upgrade
-    case "daily_limit":
-      return t("Today's usage limit is reached. It resets at midnight UTC.") + upgrade
-    case "busy":
-      return t("Another request is still running. Try again in a moment.")
-    case "rate_limit":
-      return t("Too many requests at once. Slow down a little.")
-    case "network_limit":
-      return t("Too many free answers from this network today. It resets at midnight UTC.")
-    default:
-      return e.message
-  }
+  if (err instanceof Error) return err.message
+  return String(err)
 }

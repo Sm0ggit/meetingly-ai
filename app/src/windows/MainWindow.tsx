@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { Camera, Captions, Check, EyeOff, MessageSquare, Mic, Pause, Play, Power, Settings, UserRound, X } from "lucide-react"
+import { Camera, Captions, Check, EyeOff, MessageSquare, Mic, Pause, Play, Power, Settings, X } from "lucide-react"
 import { DEFAULT_SHORTCUTS } from "@shared/types"
 import { t } from "@shared/i18n"
 import { api, shortcutLabel } from "@/lib/api"
-import { useCloudState, useElapsed, useEvent, useFitWindow, useSessionState, useSettings, useWindowsState } from "@/lib/hooks"
+import { useElapsed, useEvent, useFitWindow, useSessionState, useSettings, useWindowsState } from "@/lib/hooks"
 import type { PanelTab, UpdateState } from "@shared/types"
 import { Button } from "@/components/ui/button"
 import { Dot } from "@/components/ui/badge"
@@ -15,10 +15,7 @@ export function MainWindow() {
   const session = useSessionState()
   const windows = useWindowsState()
   const [settings] = useSettings()
-  const cloud = useCloudState()
   const KEYS = settings?.shortcuts ?? DEFAULT_SHORTCUTS
-  // Not linked to an account (and not on an own API key): a quiet way in, next to the other buttons.
-  const signedOut = settings !== null && !settings.ownKey && (cloud.status === "off" || cloud.status === "linking" || cloud.status === "error")
   const elapsed = useElapsed(session.startedAt)
   const [error, setError] = useState<string | null>(null)
   const [update, setUpdate] = useState<UpdateState | null>(null)
@@ -47,12 +44,10 @@ export function MainWindow() {
     })
   const finish = () =>
     run(async () => {
-      // Every finished session becomes a meeting and a .txt in Documents/Meetingly. Signed in, its report shows on
-      // the web dashboard's Meetings page; otherwise (or kept on this computer) the file manager opens on the .txt.
+      // Every finished session becomes a meeting and a .txt in Documents/Meetingly; the file manager opens on it.
       const meeting = await api.invoke("session:finish")
       if (!meeting) return
-      if (cloud.status === "online" && !meeting.localOnly) await api.invoke("cloud:open-web", "meetings")
-      else await api.invoke("transcripts:reveal")
+      await api.invoke("transcripts:reveal")
     })
   const screenshot = () =>
     run(async () => {
@@ -60,12 +55,6 @@ export function MainWindow() {
       await api.invoke("chat:screenshot")
     })
   const showing = (tab: PanelTab) => windows.chat && windows.panelTab === tab
-  // The panel shows the code to confirm in the browser, so it opens first.
-  const signIn = () =>
-    run(async () => {
-      await api.invoke("panel:show", "answers")
-      await api.invoke("cloud:link-start")
-    })
 
   const live = session.status === "recording"
   const paused = session.status === "paused"
@@ -131,12 +120,6 @@ export function MainWindow() {
         <Button variant={showing("settings") ? "secondary" : "ghost"} size="icon" onClick={() => api.invoke("panel:toggle", "settings")} title={t("Settings")}>
           <Settings className="h-4 w-4" />
         </Button>
-        {signedOut && (
-          <Button variant="ghost" size="icon" className="relative" onClick={signIn} title={t("Sign up free or sign in: 50 AI answers a day")}>
-            <UserRound className="h-4 w-4" />
-            <span className={cn("absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-sky-400", cloud.status === "linking" && "animate-pulse")} />
-          </Button>
-        )}
 
         <Divider />
 

@@ -23,7 +23,7 @@ export interface RefineOptions {
 }
 
 /**
- * On-device transcription with the same surface as DeepgramSocket, so the
+ * On-device transcription behind the TranscriptionSocket surface, so the
  * recording session can use either. The model runs in a utility process
  * (dist-electron/asr-worker.js); see electron/asr-worker.ts.
  *

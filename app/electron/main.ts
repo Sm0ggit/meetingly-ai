@@ -60,7 +60,7 @@ function bootstrap(): void {
   const asrModel = new AsrModel(modelDir)
   // The second pass: a more accurate model writes each finished utterance again (refine.ts).
   const refineModels = new RefineModels(modelDir)
-  // Cloud transcription is part of Unlimited; every other plan transcribes on this computer.
+  // Speech is only ever transcribed on this computer; audio never leaves it.
   // Each session is also a .txt in Documents/Meetingly (a temp folder for smoke runs): readable without an account.
   const transcriptDir = process.env.IGPT_SMOKE ? path.join(userData, "transcripts") : path.join(app.getPath("documents"), "Meetingly")
   let lastTranscript: string | null = null
@@ -80,7 +80,6 @@ function bootstrap(): void {
     reports,
     asrModel,
     refine: (language) => refineModels.forLanguage(language),
-    cloudTranscription: () => false,
     onFinished: (meeting) => {
       try {
         lastTranscript = autosave.finish(meeting)
@@ -164,13 +163,11 @@ function bootstrap(): void {
     // whenever the meeting language changes.
     const prefetchRefine = () => {
       const s = settings.get()
-      // Cloud transcription is Unlimited only: on any other plan the session runs on this computer anyway.
-      const onDevice = true
-      if (onDevice && asrModel.isReady() && !process.env.IGPT_SMOKE) refineModels.prefetch(s.audioLanguage)
+      if (asrModel.isReady() && !process.env.IGPT_SMOKE) refineModels.prefetch(s.audioLanguage)
     }
     settings.onChange(prefetchRefine)
     // Fetch the on-device speech model in the background so the first Listen does not wait for it.
-    if (settings.get().transcriptionEngine === "local" && !asrModel.isReady() && !process.env.IGPT_SMOKE) {
+    if (!asrModel.isReady() && !process.env.IGPT_SMOKE) {
       let last = -10
       asrModel.on("progress", (p: number) => {
         if (p >= last + 10) {

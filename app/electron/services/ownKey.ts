@@ -31,7 +31,7 @@ export function reasoningFor(model: string): { reasoning_effort?: "low" } {
   return /^(gpt-5|o[1-9])/i.test(name) ? { reasoning_effort: "low" } : {}
 }
 
-/** A provider error in words a person can act on. Marked so the relay's wording is never applied to it. */
+/** A provider error in words a person can act on. Marked as already worded for the user. */
 export function describeOwnKeyError(err: unknown, own: Pick<OwnKey, "baseUrl" | "model">): Error {
   const status = (err as { status?: number })?.status
   const host = hostOf(own.baseUrl)

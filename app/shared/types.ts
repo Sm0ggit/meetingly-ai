@@ -11,8 +11,6 @@ export type LanguageCode = "en" | "ar" | "bg" | "zh" | "hr" | "cs" | "da" | "nl"
 export interface Language {
   code: LanguageCode
   name: string
-  /** Deepgram `language` parameter (cloud transcription). */
-  deepgram: string
   /** Nemotron 3.5 locale (on-device transcription). All 32 production locales are covered by these 28 languages. */
   asr: string
   /** Instruction appended to LLM prompts. */
@@ -21,34 +19,34 @@ export interface Language {
 
 /** English first, then alphabetical. */
 export const LANGUAGES: Language[] = [
-  { code: "en", name: "English", deepgram: "en", asr: "en-US", instruction: "Respond in English." },
-  { code: "ar", name: "Arabic (العربية)", deepgram: "ar", asr: "ar-AR", instruction: "Respond in Arabic (العربية)." },
-  { code: "bg", name: "Bulgarian (Български)", deepgram: "bg", asr: "bg-BG", instruction: "Respond in Bulgarian (Български)." },
-  { code: "zh", name: "Chinese (中文)", deepgram: "zh", asr: "zh-CN", instruction: "Respond in Chinese (中文)." },
-  { code: "hr", name: "Croatian (Hrvatski)", deepgram: "hr", asr: "hr-HR", instruction: "Respond in Croatian (Hrvatski)." },
-  { code: "cs", name: "Czech (Čeština)", deepgram: "cs", asr: "cs-CZ", instruction: "Respond in Czech (Čeština)." },
-  { code: "da", name: "Danish (Dansk)", deepgram: "da", asr: "da-DK", instruction: "Respond in Danish (Dansk)." },
-  { code: "nl", name: "Dutch (Nederlands)", deepgram: "nl", asr: "nl-NL", instruction: "Respond in Dutch (Nederlands)." },
-  { code: "et", name: "Estonian (Eesti)", deepgram: "et", asr: "et-EE", instruction: "Respond in Estonian (Eesti)." },
-  { code: "fi", name: "Finnish (Suomi)", deepgram: "fi", asr: "fi-FI", instruction: "Respond in Finnish (Suomi)." },
-  { code: "fr", name: "French (Français)", deepgram: "fr", asr: "fr-FR", instruction: "Respond in French (Français)." },
-  { code: "de", name: "German (Deutsch)", deepgram: "de", asr: "de-DE", instruction: "Respond in German (Deutsch)." },
-  { code: "hi", name: "Hindi (हिन्दी)", deepgram: "hi", asr: "hi-IN", instruction: "Respond in Hindi (हिन्दी)." },
-  { code: "hu", name: "Hungarian (Magyar)", deepgram: "hu", asr: "hu-HU", instruction: "Respond in Hungarian (Magyar)." },
-  { code: "it", name: "Italian (Italiano)", deepgram: "it", asr: "it-IT", instruction: "Respond in Italian (Italiano)." },
-  { code: "ja", name: "Japanese (日本語)", deepgram: "ja", asr: "ja-JP", instruction: "Respond in Japanese (日本語)." },
-  { code: "ko", name: "Korean (한국어)", deepgram: "ko", asr: "ko-KR", instruction: "Respond in Korean (한국어)." },
-  { code: "no", name: "Norwegian (Norsk)", deepgram: "no", asr: "nb-NO", instruction: "Respond in Norwegian Bokmål (Norsk)." },
-  { code: "pl", name: "Polish (Polski)", deepgram: "pl", asr: "pl-PL", instruction: "Respond in Polish (Polski)." },
-  { code: "pt", name: "Portuguese (Português)", deepgram: "pt", asr: "pt-BR", instruction: "Respond in Portuguese (Português)." },
-  { code: "ro", name: "Romanian (Română)", deepgram: "ro", asr: "ro-RO", instruction: "Respond in Romanian (Română)." },
-  { code: "ru", name: "Russian (Русский)", deepgram: "ru", asr: "ru-RU", instruction: "Respond in Russian (Русский язык)." },
-  { code: "sk", name: "Slovak (Slovenčina)", deepgram: "sk", asr: "sk-SK", instruction: "Respond in Slovak (Slovenčina)." },
-  { code: "es", name: "Spanish (Español)", deepgram: "es", asr: "es-US", instruction: "Respond in Spanish (Español)." },
-  { code: "sv", name: "Swedish (Svenska)", deepgram: "sv", asr: "sv-SE", instruction: "Respond in Swedish (Svenska)." },
-  { code: "tr", name: "Turkish (Türkçe)", deepgram: "tr", asr: "tr-TR", instruction: "Respond in Turkish (Türkçe)." },
-  { code: "uk", name: "Ukrainian (Українська)", deepgram: "uk", asr: "uk-UA", instruction: "Respond in Ukrainian (Українська)." },
-  { code: "vi", name: "Vietnamese (Tiếng Việt)", deepgram: "vi", asr: "vi-VN", instruction: "Respond in Vietnamese (Tiếng Việt)." }
+  { code: "en", name: "English", asr: "en-US", instruction: "Respond in English." },
+  { code: "ar", name: "Arabic (العربية)", asr: "ar-AR", instruction: "Respond in Arabic (العربية)." },
+  { code: "bg", name: "Bulgarian (Български)", asr: "bg-BG", instruction: "Respond in Bulgarian (Български)." },
+  { code: "zh", name: "Chinese (中文)", asr: "zh-CN", instruction: "Respond in Chinese (中文)." },
+  { code: "hr", name: "Croatian (Hrvatski)", asr: "hr-HR", instruction: "Respond in Croatian (Hrvatski)." },
+  { code: "cs", name: "Czech (Čeština)", asr: "cs-CZ", instruction: "Respond in Czech (Čeština)." },
+  { code: "da", name: "Danish (Dansk)", asr: "da-DK", instruction: "Respond in Danish (Dansk)." },
+  { code: "nl", name: "Dutch (Nederlands)", asr: "nl-NL", instruction: "Respond in Dutch (Nederlands)." },
+  { code: "et", name: "Estonian (Eesti)", asr: "et-EE", instruction: "Respond in Estonian (Eesti)." },
+  { code: "fi", name: "Finnish (Suomi)", asr: "fi-FI", instruction: "Respond in Finnish (Suomi)." },
+  { code: "fr", name: "French (Français)", asr: "fr-FR", instruction: "Respond in French (Français)." },
+  { code: "de", name: "German (Deutsch)", asr: "de-DE", instruction: "Respond in German (Deutsch)." },
+  { code: "hi", name: "Hindi (हिन्दी)", asr: "hi-IN", instruction: "Respond in Hindi (हिन्दी)." },
+  { code: "hu", name: "Hungarian (Magyar)", asr: "hu-HU", instruction: "Respond in Hungarian (Magyar)." },
+  { code: "it", name: "Italian (Italiano)", asr: "it-IT", instruction: "Respond in Italian (Italiano)." },
+  { code: "ja", name: "Japanese (日本語)", asr: "ja-JP", instruction: "Respond in Japanese (日本語)." },
+  { code: "ko", name: "Korean (한국어)", asr: "ko-KR", instruction: "Respond in Korean (한국어)." },
+  { code: "no", name: "Norwegian (Norsk)", asr: "nb-NO", instruction: "Respond in Norwegian Bokmål (Norsk)." },
+  { code: "pl", name: "Polish (Polski)", asr: "pl-PL", instruction: "Respond in Polish (Polski)." },
+  { code: "pt", name: "Portuguese (Português)", asr: "pt-BR", instruction: "Respond in Portuguese (Português)." },
+  { code: "ro", name: "Romanian (Română)", asr: "ro-RO", instruction: "Respond in Romanian (Română)." },
+  { code: "ru", name: "Russian (Русский)", asr: "ru-RU", instruction: "Respond in Russian (Русский язык)." },
+  { code: "sk", name: "Slovak (Slovenčina)", asr: "sk-SK", instruction: "Respond in Slovak (Slovenčina)." },
+  { code: "es", name: "Spanish (Español)", asr: "es-US", instruction: "Respond in Spanish (Español)." },
+  { code: "sv", name: "Swedish (Svenska)", asr: "sv-SE", instruction: "Respond in Swedish (Svenska)." },
+  { code: "tr", name: "Turkish (Türkçe)", asr: "tr-TR", instruction: "Respond in Turkish (Türkçe)." },
+  { code: "uk", name: "Ukrainian (Українська)", asr: "uk-UA", instruction: "Respond in Ukrainian (Українська)." },
+  { code: "vi", name: "Vietnamese (Tiếng Việt)", asr: "vi-VN", instruction: "Respond in Vietnamese (Tiếng Việt)." }
 ]
 
 export function getLanguage(code: string): Language {
@@ -65,14 +63,6 @@ export const AUDIO_SOURCE_LABELS: Record<AudioSource, string> = {
   both: "Microphone + system audio",
   system: "System audio only",
   microphone: "Microphone only"
-}
-
-/** Where speech is turned into text: on this computer (NVIDIA Nemotron) or in the cloud (Deepgram). */
-export type TranscriptionEngine = "local" | "cloud"
-
-export const TRANSCRIPTION_ENGINE_LABELS: Record<TranscriptionEngine, string> = {
-  local: "On this computer (private, free)",
-  cloud: "Cloud (Unlimited plan)"
 }
 
 export type AutoAnswerMode = "off" | "questions" | "always"
@@ -177,12 +167,11 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
 }
 
 export interface Settings {
-  /** Random id created on first run; identifies this install to the relay for quotas. */
+  /** Random id created on first run; stays on this computer. */
   deviceId: string
   outputLanguage: LanguageCode
   audioLanguage: LanguageCode
   audioSource: AudioSource
-  transcriptionEngine: TranscriptionEngine
   /** Input device id for "microphone"; empty = system default. */
   audioDeviceId: string
   autoAnswer: AutoAnswerMode
@@ -199,7 +188,7 @@ export interface Settings {
   prompts: Prompt[]
   activePromptId: string | null
   shortcuts: Shortcuts
-  /** The user's own OpenAI-compatible endpoint; when set, AI requests go there instead of the relay. Never synced. */
+  /** The user's own OpenAI-compatible endpoint; the only place AI requests go. */
   ownKey: OwnKey | null
 }
 
@@ -289,7 +278,6 @@ export const DEFAULT_SETTINGS: Settings = {
   outputLanguage: "en",
   audioLanguage: "en",
   audioSource: "both",
-  transcriptionEngine: "local",
   audioDeviceId: "",
   // Off until the user turns it on; it needs Pro or Unlimited, or the user's own key (autoAnswerAllowed).
   autoAnswer: "off",

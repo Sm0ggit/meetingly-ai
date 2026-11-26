@@ -1,5 +1,4 @@
 import { EventEmitter } from "node:events"
-import { relayIdentity } from "./relayAuth"
 import {
   getLanguage,
   segmentLabel,
@@ -11,7 +10,6 @@ import {
   type TranscriptSegment,
   type Utterance
 } from "../../shared/types"
-import { DeepgramSocket } from "./deepgram"
 import type { AsrModel } from "./asrModel"
 import { LocalAsrSocket, type RefineOptions } from "./localAsr"
 import type { MeetingStore } from "./meetings"
@@ -23,21 +21,19 @@ interface Deps {
   settings: SettingsStore
   meetings: MeetingStore
   reports: ReportGenerator
-  /** The on-device model; without it the session always uses the cloud. */
+  /** The on-device model. Speech is only ever transcribed on this computer. */
   asrModel?: AsrModel
-  /** Whether the account's plan includes cloud transcription (Unlimited); otherwise the setting is ignored. */
-  cloudTranscription?: () => boolean
   /** The second pass for a meeting language, when its model is on disk (refine.ts); on-device sessions only. */
   refine?: (language: LanguageCode) => RefineOptions | null
   /** Injectable for tests. */
-  createSocket?: (deviceId: string, language: string) => TranscriptionSocket
+  createSocket?: (deviceId: string, language: LanguageCode) => TranscriptionSocket
   /** A finished session was saved (main writes it as a text file); errors are the caller's to handle. */
   onFinished?: (meeting: Meeting) => void
   /** The user discarded the session (main deletes the transcript saved so far). */
   onDiscarded?: () => void
 }
 
-/** What the session needs from a transcription engine (Deepgram over the relay, or on-device Nemotron). */
+/** What the session needs from a transcription engine (on-device Nemotron, refined by Parakeet). */
 export interface TranscriptionSocket extends EventEmitter {
   readonly isOpen: boolean
   /** Takes the capture's stereo stream (left = microphone, right = system audio) and transcribes each side. */
@@ -158,12 +154,12 @@ export class RecordingSession extends EventEmitter {
     this.setStatus("idle")
 
     if (!meeting) return null
-    // Kept on this computer: no report (it would send the transcript to the AI) and never synced (cloud.ts).
+    // Kept on this computer: no report (it would send the transcript to the AI).
     const local = this.deps.settings.get().keepMeetingsLocal
     const saved: Meeting = local ? { ...meeting, status: "completed", localOnly: true } : meeting
     this.deps.meetings.save(saved)
     this.deps.onFinished?.(saved)
-    // Report generation runs in the background; the meeting syncs to the web dashboard when it's done.
+    // Report generation runs in the background (through the user's own AI).
     if (!local) void this.deps.reports.generate(saved.id).catch((err) => console.error("[session] report failed:", err))
     return saved
   }
@@ -229,29 +225,24 @@ export class RecordingSession extends EventEmitter {
   private engineChoice() {
     const settings = this.deps.settings.get()
     const language = getLanguage(settings.audioLanguage)
-    // Cloud transcription runs through Meetingly's server and is part of Unlimited: on any other plan (or with
-    // only an own key) the session stays on this computer, whatever the setting says.
-    const cloudAllowed = this.deps.cloudTranscription?.() ?? true
-    const local = Boolean(this.deps.asrModel) && (settings.transcriptionEngine === "local" || !cloudAllowed || settings.keepMeetingsLocal)
-    return { language, local, key: `${language.code}:${local ? "local" : "cloud"}` }
+    return { language, key: language.code }
   }
 
   private async openSocket(): Promise<void> {
     this.socket?.removeAllListeners()
     this.socket?.close()
-    const { language, local, key } = this.engineChoice()
+    const { language, key } = this.engineChoice()
     const deviceId = this.deps.settings.deviceId()
-    const socket: TranscriptionSocket = this.deps.createSocket
-      ? this.deps.createSocket(deviceId, language.deepgram)
-      : local
-        ? new LocalAsrSocket({ language: language.asr, model: this.deps.asrModel!, refine: this.deps.refine?.(language.code) ?? null })
-        : new DeepgramSocket({ deviceId, language: language.deepgram, headers: relayIdentity(this.deps.settings) })
+    let socket: TranscriptionSocket
+    if (this.deps.createSocket) socket = this.deps.createSocket(deviceId, language.code)
+    else if (this.deps.asrModel) socket = new LocalAsrSocket({ language: language.asr, model: this.deps.asrModel, refine: this.deps.refine?.(language.code) ?? null })
+    else throw new Error("No speech model")
     this.socket = socket
     this.engineKey = key
     this.opening = true
 
     socket.on("transcript", (event: TranscriptEvent) => this.onTranscript(event))
-    socket.on("error", (err: Error) => console.warn(local ? "[asr]" : "[deepgram]", err.message))
+    socket.on("error", (err: Error) => console.warn("[asr]", err.message))
     socket.on("progress", (percent: number) => {
       this.notice = t("Downloading the speech model, {percent}%. This happens once.", { percent })
       this.emitState()
@@ -365,7 +356,7 @@ export function formatTranscript(segments: TranscriptSegment[]): string {
   return lines.join("\n")
 }
 
-/** Stereo PCM16 (interleaved) to mono by averaging, for engines that take one stream (Deepgram). */
+/** Stereo PCM16 (interleaved) to mono by averaging, for engines that take one stream. */
 export function downmix(stereo: ArrayBuffer): ArrayBuffer {
   const input = new Int16Array(stereo, 0, (stereo.byteLength >> 2) << 1)
   const out = new Int16Array(input.length >> 1)

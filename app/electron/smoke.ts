@@ -32,7 +32,7 @@ interface SmokeDeps {
 /**
  * Self checks driven by the IGPT_SMOKE env var:
  *   "1"       open every window, collect renderer errors, print a JSON report, exit.
- *   "chat"    same, plus one real chat round-trip through the relay.
+ *   "chat"    same, plus one real chat round-trip through the own AI endpoint.
  *   "listen"  same, plus a real listening session with the microphone and with
  *             system audio: the transcription socket must open and the renderer
  *             must keep the session in "recording" (capture errors pause it).
@@ -748,7 +748,7 @@ async function demoFrames(windows: WindowManager, dir: string): Promise<void> {
   fs.writeFileSync(`${dir}/frames.json`, JSON.stringify({ frames, chat: panel().getBounds(), main: main?.getBounds() }, null, 1))
 }
 
-/** Real model round-trips through ChatService.autoAnswer (relay, current default prompt). */
+/** Real model round-trips through ChatService.autoAnswer (own AI endpoint, current default prompt). */
 async function answersSmoke(chat: ChatService, settings: SettingsStore): Promise<Record<string, unknown> & { ok: boolean }> {
   const cases: { lang: "en" | "ru"; text: string; expect: "answer" | "skip" }[] = [
     { lang: "en", text: "What is Kafka?", expect: "answer" },
@@ -808,13 +808,12 @@ async function switchSmoke(model: AsrModel): Promise<Record<string, unknown> & {
   const dir = fs.mkdtempSync(path.join(app.getPath("temp"), "igpt-switch-"))
   const run = async (switchLanguage: boolean) => {
     const settings = new SettingsStore(path.join(dir, `${switchLanguage ? "switch" : "control"}.json`))
-    settings.update({ audioLanguage: "en", transcriptionEngine: "local" })
+    settings.update({ audioLanguage: "en" })
     const session = new RecordingSession({
       settings,
       meetings: new MeetingStore(path.join(dir, "meetings.json")),
       reports: { generate: async () => null } as unknown as ReportGenerator,
       asrModel: model,
-      cloudTranscription: () => false
     })
     settings.onChange(() => session.syncEngine())
     const heard: Record<"before" | "after", string[]> = { before: [], after: [] }

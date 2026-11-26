@@ -64,7 +64,7 @@ export class SettingsStore extends EventEmitter {
     return resolveLocale("auto", this.meta.locale ?? "en")
   }
 
-  /** This build's version (sent to the relay, which treats builds before accounts as guests). */
+  /** This build's version. */
   appVersion(): string {
     return this.meta.version
   }
@@ -148,8 +148,9 @@ export function normalize(s: Settings): Settings {
     // custom ones stay.
     if (typeof v === "string" && v.trim() !== LEGACY_DEFAULT_SHORTCUTS[key] && v.trim() !== RETIRED_DEFAULT_SHORTCUTS[key]) shortcuts[key] = v.trim()
   }
-  const { cloud: _cloud, ...rest } = s as Settings & { cloud?: unknown }
-  void _cloud
+  // Fields of the old account and cloud transcription are dropped from saved files.
+  const { cloud: _cloud, transcriptionEngine: _engine, ...rest } = s as Settings & { cloud?: unknown; transcriptionEngine?: unknown }
+  void _cloud, _engine
   return {
     ...rest,
     deviceId: typeof s.deviceId === "string" && /^[a-zA-Z0-9_-]{8,64}$/.test(s.deviceId) ? s.deviceId : "",
@@ -162,7 +163,6 @@ export function normalize(s: Settings): Settings {
         : null,
     outputLanguage: LANGUAGES.some((l) => l.code === s.outputLanguage) ? s.outputLanguage : "en",
     audioLanguage: LANGUAGES.some((l) => l.code === s.audioLanguage) ? s.audioLanguage : "en",
-    transcriptionEngine: s.transcriptionEngine === "cloud" ? "cloud" : "local",
     suggestions: s.suggestions !== false,
     keepMeetingsLocal: s.keepMeetingsLocal === true,
     autoLaunch: s.autoLaunch === true,

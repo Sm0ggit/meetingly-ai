@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Llm, NoAiConfiguredError, describeLlmError } from "../electron/services/llm"
-import { OwnKeyService, describeOwnKeyError, normalizeBaseUrl, reasoningFor, type SecretBox } from "../electron/services/ownKey"
+import { OwnKeyService, describeOwnKeyError, modelListHeaders, normalizeBaseUrl, reasoningFor, type SecretBox } from "../electron/services/ownKey"
 import { SettingsStore } from "../electron/services/settings"
 
 const dirs: string[] = []
@@ -165,5 +165,13 @@ describe("Llm without an AI set up", () => {
     const llm = new Llm(settings, box)
     await expect(llm.chat([{ role: "user", content: "hi" }])).rejects.toBeInstanceOf(NoAiConfiguredError)
     expect(seen.length).toBe(0)
+  })
+})
+
+describe("modelListHeaders", () => {
+  it("uses Anthropic's own headers for its model list, Bearer elsewhere, none without a key", () => {
+    expect(modelListHeaders("https://api.anthropic.com/v1", "sk-ant")).toEqual({ "x-api-key": "sk-ant", "anthropic-version": "2023-06-01" })
+    expect(modelListHeaders("https://api.openai.com/v1", "sk")).toEqual({ Authorization: "Bearer sk" })
+    expect(modelListHeaders("http://localhost:11434/v1", "")).toEqual({})
   })
 })

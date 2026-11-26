@@ -31,6 +31,16 @@ export function reasoningFor(model: string): { reasoning_effort?: "low" } {
   return /^(gpt-5|o[1-9])/i.test(name) ? { reasoning_effort: "low" } : {}
 }
 
+/**
+ * Headers for GET /models. Anthropic's OpenAI-compatible API takes Bearer for chat, but its model list only
+ * accepts its own x-api-key and anthropic-version headers.
+ */
+export function modelListHeaders(baseUrl: string, key: string): Record<string, string> {
+  if (!key) return {}
+  if (/^https:\/\/api\.anthropic\.com\//i.test(baseUrl + "/")) return { "x-api-key": key, "anthropic-version": "2023-06-01" }
+  return { Authorization: `Bearer ${key}` }
+}
+
 /** A provider error in words a person can act on. Marked as already worded for the user. */
 export function describeOwnKeyError(err: unknown, own: Pick<OwnKey, "baseUrl" | "model">): Error {
   const status = (err as { status?: number })?.status
@@ -70,7 +80,7 @@ export class OwnKeyService {
     const base = normalizeBaseUrl(input.baseUrl)
     const key = this.keyFor(input)
     const res = await (this.deps.fetch ?? fetch)(`${base}/models`, {
-      headers: key ? { Authorization: `Bearer ${key}` } : {},
+      headers: modelListHeaders(base, key),
       signal: AbortSignal.timeout(15_000)
     })
     if (!res.ok) throw describeOwnKeyError({ status: res.status, message: await res.text().catch(() => "") }, { baseUrl: base, model: "" })

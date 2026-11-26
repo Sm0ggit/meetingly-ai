@@ -14,9 +14,14 @@ export const REFINE_BY_LANGUAGE: Partial<Record<LanguageCode, RefineModelId>> = 
   // Arabic, Hindi, Turkish (Qwen3-ASR was worse or no better) and Norwegian (no model measured) keep the live text.
 }
 
+/** German always gets the second pass (Parakeet: about 4% wrong words instead of 11%). */
+function refineOff(code: LanguageCode): boolean {
+  return process.env.MEETINGLY_REFINE === "0" && code !== "de"
+}
+
 /**
  * The second-pass models in the models folder: each is downloaded once, the first time a meeting language needs it
- * (never more than the one in use). MEETINGLY_REFINE=0 turns the second pass off.
+ * (never more than the one in use). MEETINGLY_REFINE=0 turns the second pass off, except for German, where it always runs.
  */
 export class RefineModels {
   private readonly models: Record<RefineModelId, AsrModel>
@@ -29,7 +34,7 @@ export class RefineModels {
   /** The second pass for a meeting language when its model is on disk; otherwise null, and the download starts. */
   forLanguage(code: LanguageCode): RefineOptions | null {
     const id = REFINE_BY_LANGUAGE[code]
-    if (!id || process.env.MEETINGLY_REFINE === "0") return null
+    if (!id || refineOff(code)) return null
     const model = this.models[id]
     if (model.isReady()) return { modelPath: model.path, language: code }
     this.prefetch(code)
@@ -39,7 +44,7 @@ export class RefineModels {
   /** Downloads the language's second-pass model in the background, if it has one and it isn't here yet. */
   prefetch(code: LanguageCode): void {
     const id = REFINE_BY_LANGUAGE[code]
-    if (!id || process.env.MEETINGLY_REFINE === "0" || this.downloading.has(id)) return
+    if (!id || refineOff(code) || this.downloading.has(id)) return
     const model = this.models[id]
     if (model.isReady()) return
     this.downloading.add(id)

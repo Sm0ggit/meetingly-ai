@@ -81,7 +81,7 @@ describe("RecordingSession", () => {
     sockets[0].say("Hello everyone.")
     settings.update({ audioLanguage: "ru" })
     await tick()
-    expect(sockets.map((s) => s.language)).toEqual(["en", "ru"])
+    expect(sockets.map((s) => s.language)).toEqual(["de", "ru"])
     expect(sockets[0].closed).toBe(true)
     sockets[1].say("Привет всем.")
     const meeting = await session.finish()
@@ -101,13 +101,13 @@ describe("RecordingSession", () => {
   it("applies a language picked while the engine was still starting", async () => {
     const { settings, session, sockets } = setup({ manual: true })
     const started = session.start()
-    settings.update({ audioLanguage: "de" })
+    settings.update({ audioLanguage: "en" })
     await tick()
     expect(sockets).toHaveLength(1)
     sockets[0].open()
     await started
     await tick()
-    expect(sockets.map((s) => s.language)).toEqual(["en", "de"])
+    expect(sockets.map((s) => s.language)).toEqual(["de", "en"])
     session.cancel()
   })
 

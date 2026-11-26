@@ -59,9 +59,9 @@ export class SettingsStore extends EventEmitter {
     return this.data.deviceId
   }
 
-  /** The interface language: the system language when Meetingly speaks it, else English. */
+  /** The interface language: always German in this fork (smoke runs may still pick another via IGPT_SMOKE_LOCALE). */
   uiLocale(): LanguageCode {
-    return resolveLocale("auto", this.meta.locale ?? "en")
+    return resolveLocale("auto", this.meta.locale && process.env.IGPT_SMOKE_LOCALE ? this.meta.locale : "de")
   }
 
   /** This build's version. */
@@ -111,8 +111,8 @@ export class SettingsStore extends EventEmitter {
     } catch (err) {
       console.error("[settings] failed to read settings, using defaults:", err)
     }
-    // A new install transcribes the system language, like the interface; the panel's Settings tab changes it.
-    return normalize({ ...DEFAULT_SETTINGS, audioLanguage: this.uiLocale() })
+    // A new install listens and answers in German; the panel's Settings tab changes it.
+    return normalize({ ...DEFAULT_SETTINGS })
   }
 
   private persist(): void {
@@ -161,8 +161,8 @@ export function normalize(s: Settings): Settings {
       s.ownKey && typeof s.ownKey.baseUrl === "string" && /^https?:\/\//i.test(s.ownKey.baseUrl) && typeof s.ownKey.model === "string" && s.ownKey.model
         ? { baseUrl: s.ownKey.baseUrl, model: s.ownKey.model, key: typeof s.ownKey.key === "string" ? s.ownKey.key : "" }
         : null,
-    outputLanguage: LANGUAGES.some((l) => l.code === s.outputLanguage) ? s.outputLanguage : "en",
-    audioLanguage: LANGUAGES.some((l) => l.code === s.audioLanguage) ? s.audioLanguage : "en",
+    outputLanguage: LANGUAGES.some((l) => l.code === s.outputLanguage) ? s.outputLanguage : "de",
+    audioLanguage: LANGUAGES.some((l) => l.code === s.audioLanguage) ? s.audioLanguage : "de",
     suggestions: s.suggestions !== false,
     keepMeetingsLocal: s.keepMeetingsLocal === true,
     autoLaunch: s.autoLaunch === true,

@@ -275,8 +275,8 @@ export const DEFAULT_PROMPT: Prompt = {
 
 export const DEFAULT_SETTINGS: Settings = {
   deviceId: "",
-  outputLanguage: "en",
-  audioLanguage: "en",
+  outputLanguage: "de",
+  audioLanguage: "de",
   audioSource: "both",
   audioDeviceId: "",
   // Off until the user turns it on; it needs Pro or Unlimited, or the user's own key (autoAnswerAllowed).

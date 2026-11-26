@@ -23,11 +23,12 @@ describe("SettingsStore", () => {
     expect(new SettingsStore(file).get().keepMeetingsLocal).toBe(true)
   })
 
-  it("transcribes the system language on a new install, and keeps a saved choice", () => {
+  it("listens in German on a new install, whatever the system language, and keeps a saved choice", () => {
     const file = tmpFile()
     const meta = { version: "1.2.9", platform: "win32", locale: "ru-RU" }
-    expect(new SettingsStore(file, meta).get().audioLanguage).toBe("ru")
-    expect(new SettingsStore(tmpFile(), { ...meta, locale: "xx-YY" }).get().audioLanguage).toBe("en")
+    expect(new SettingsStore(file, meta).get().audioLanguage).toBe("de")
+    expect(new SettingsStore(file, meta).uiLocale()).toBe("de")
+    expect(new SettingsStore(tmpFile(), { ...meta, locale: "xx-YY" }).get().audioLanguage).toBe("de")
     new SettingsStore(file, meta).update({ audioLanguage: "en" })
     expect(new SettingsStore(file, { ...meta, locale: "de-DE" }).get().audioLanguage).toBe("en")
   })
@@ -35,7 +36,7 @@ describe("SettingsStore", () => {
   it("starts from defaults and persists updates", () => {
     const file = tmpFile()
     const store = new SettingsStore(file)
-    expect(store.get().outputLanguage).toBe("en")
+    expect(store.get().outputLanguage).toBe("de")
     store.update({ outputLanguage: "ru", stealth: false })
     const reloaded = new SettingsStore(file)
     expect(reloaded.get().outputLanguage).toBe("ru")
@@ -90,7 +91,7 @@ describe("SettingsStore", () => {
     const file = tmpFile()
     fs.writeFileSync(file, "{not json")
     const store = new SettingsStore(file)
-    expect(store.get().outputLanguage).toBe("en")
+    expect(store.get().outputLanguage).toBe("de")
     expect(store.deviceId()).toHaveLength(32)
   })
 

@@ -22,9 +22,9 @@ export function MainWindow() {
   useEvent("update:state", setUpdate)
   const updateNotice =
     update?.status === "installing"
-      ? t("Updating Meetingly to {version}…", { version: update.version ?? "" })
+      ? t("Updating Interview-Copilot to {version}…", { version: update.version ?? "" })
       : update?.status === "needs-move"
-        ? t("Move Meetingly to the Applications folder to get updates.")
+        ? t("Move Interview-Copilot to the Applications folder to get updates.")
         : null
 
   const run = async (action: () => Promise<unknown>) => {
@@ -123,7 +123,7 @@ export function MainWindow() {
 
         <Divider />
 
-        <Button variant="ghost" size="icon" className="text-rose-300/80 hover:text-rose-300" onClick={() => api.invoke("app:quit")} title={t("Quit Meetingly")}>
+        <Button variant="ghost" size="icon" className="text-rose-300/80 hover:text-rose-300" onClick={() => api.invoke("app:quit")} title={t("Quit Interview-Copilot")}>
           <Power className="h-4 w-4" />
         </Button>
         <Grip />

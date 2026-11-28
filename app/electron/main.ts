@@ -23,6 +23,7 @@ import { createTray } from "./tray"
 import { WindowManager } from "./windows/WindowManager"
 import { runRefineSmoke, runSmokeTest } from "./smoke"
 import { startAutoUpdates } from "./updater"
+import { warmUpLocalModel } from "./services/warmup"
 
 // Smoke runs use their own profile so they neither collide with a running install
 // (single-instance lock) nor touch its settings and meetings.
@@ -62,7 +63,7 @@ function bootstrap(): void {
   const refineModels = new RefineModels(modelDir)
   // Speech is only ever transcribed on this computer; audio never leaves it.
   // Each session is also a .txt in Documents/Meetingly (a temp folder for smoke runs): readable without an account.
-  const transcriptDir = process.env.IGPT_SMOKE ? path.join(userData, "transcripts") : path.join(app.getPath("documents"), "Meetingly")
+  const transcriptDir = process.env.IGPT_SMOKE ? path.join(userData, "transcripts") : path.join(app.getPath("documents"), "Interview-Copilot")
   let lastTranscript: string | null = null
   // While listening, the transcript so far is saved every minute into the file Finish completes.
   const autosave = new TranscriptAutosave(transcriptDir, () => session.draft())
@@ -140,6 +141,18 @@ function bootstrap(): void {
     instrument({ logger, settings, session, chat, windows })
     applySettings()
     settings.onChange(applySettings)
+    // A local Ollama model is loaded now, not on the first question (its first load can take minutes), and again
+    // whenever another model or endpoint is chosen.
+    let warmed = ""
+    const warmUp = () => {
+      const own = settings.get().ownKey
+      const id = own ? `${own.baseUrl}|${own.model}` : ""
+      if (!own || id === warmed || process.env.IGPT_SMOKE) return
+      warmed = id
+      void warmUpLocalModel(own).then((ok) => logger.info("llm", ok ? `local model ready: ${own.model}` : `no warm-up for ${own.model}`))
+    }
+    warmUp()
+    settings.onChange(warmUp)
     // A new meeting language applies at once, mid-session too.
     settings.onChange(() => session.syncEngine())
     // A meeting left mid-report by a crash or a quit would sit on "processing" forever.

@@ -121,6 +121,15 @@ export function PanelWindow() {
             </Button>
           </div>
         </header>
+        {settings && Object.keys(settings.shortcutFallbacks).length > 0 && (
+          <div className="flex items-center gap-2 border-b border-sky-400/20 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-100">
+            <span className="min-w-0 flex-1 truncate">
+              {(Object.entries(settings.shortcutFallbacks) as [keyof typeof settings.shortcuts, string][])
+                .map(([a, k]) => t("{taken} is used by another app: {key} instead.", { taken: shortcutLabel(settings.shortcuts[a]), key: shortcutLabel(k) }))
+                .join(" ")}
+            </span>
+          </div>
+        )}
         {settings && settings.shortcutConflicts.length > 0 && (
           <div className="flex items-center gap-2 border-b border-amber-400/20 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
             <span className="min-w-0 flex-1 truncate">

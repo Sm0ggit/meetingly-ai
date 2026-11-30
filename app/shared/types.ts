@@ -302,6 +302,8 @@ export interface SettingsView extends Omit<Settings, "ownKey"> {
   uiLocale: LanguageCode
   /** Shortcuts that could not be registered because another app owns them. */
   shortcutConflicts: ShortcutAction[]
+  /** Shortcuts another app owns, with the key used instead (see shortcutFallback.ts). */
+  shortcutFallbacks: Partial<Shortcuts>
 }
 
 export type SessionStatus = "idle" | "connecting" | "recording" | "paused"

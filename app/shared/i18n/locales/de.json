@@ -208,5 +208,6 @@
  "{left} of {total} answers left today": "Heute noch {left} von {total} Antworten übrig",
  "{minutes} min": "{minutes} Min.",
  "{s}s": "{s} s",
+ "{taken} is used by another app: {key} instead.": "{taken} ist von einer anderen App belegt: stattdessen {key}.",
  "{title}: not captured": "{title}: nicht erfasst"
 }

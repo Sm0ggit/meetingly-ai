@@ -15,7 +15,8 @@ export function MainWindow() {
   const session = useSessionState()
   const windows = useWindowsState()
   const [settings] = useSettings()
-  const KEYS = settings?.shortcuts ?? DEFAULT_SHORTCUTS
+  // The keys that actually work: a key another app owns is replaced by its fallback (shortcutFallback.ts).
+  const KEYS = { ...(settings?.shortcuts ?? DEFAULT_SHORTCUTS), ...(settings?.shortcutFallbacks ?? {}) }
   const elapsed = useElapsed(session.startedAt)
   const [error, setError] = useState<string | null>(null)
   const [update, setUpdate] = useState<UpdateState | null>(null)

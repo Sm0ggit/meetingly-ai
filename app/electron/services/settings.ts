@@ -13,7 +13,8 @@ import {
   type Prompt,
   type Settings,
   type SettingsView,
-  type ShortcutAction
+  type ShortcutAction,
+  type Shortcuts
 } from "../../shared/types"
 import type { LanguageCode } from "../../shared/types"
 import { resolveLocale } from "../../shared/i18n"
@@ -24,6 +25,7 @@ import { resolveLocale } from "../../shared/i18n"
 export class SettingsStore extends EventEmitter {
   private data: Settings
   private shortcutConflicts: ShortcutAction[] = []
+  private shortcutFallbacks: Partial<Shortcuts> = {}
 
   constructor(
     private readonly file: string,
@@ -74,8 +76,9 @@ export class SettingsStore extends EventEmitter {
   }
 
   /** Recorded by the shortcut manager; not persisted. */
-  setShortcutConflicts(actions: ShortcutAction[]): void {
+  setShortcutConflicts(actions: ShortcutAction[], fallbacks: Partial<Shortcuts> = {}): void {
     this.shortcutConflicts = actions
+    this.shortcutFallbacks = fallbacks
     this.emit("conflicts", actions)
   }
 
@@ -88,7 +91,8 @@ export class SettingsStore extends EventEmitter {
       version: this.meta.version,
       platform: this.meta.platform,
       uiLocale: this.uiLocale(),
-      shortcutConflicts: [...this.shortcutConflicts]
+      shortcutConflicts: [...this.shortcutConflicts],
+      shortcutFallbacks: { ...this.shortcutFallbacks }
     }
   }
 

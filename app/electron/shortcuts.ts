@@ -6,6 +6,7 @@ import type { SettingsStore } from "./services/settings"
 import type { WindowManager } from "./windows/WindowManager"
 import { copyFocusedSelection } from "./copy"
 import { isCopyChord } from "./copy-menu"
+import { registerWithFallbacks } from "./shortcutFallback"
 
 interface Deps {
   settings: SettingsStore
@@ -54,26 +55,18 @@ export class ShortcutManager {
   register(): ShortcutAction[] {
     globalShortcut.unregisterAll()
     const shortcuts = this.deps.settings.get().shortcuts
-    const failed: ShortcutAction[] = []
-    for (const action of Object.keys(this.actions) as ShortcutAction[]) {
-      const accelerator = shortcuts[action]?.trim()
-      if (!accelerator) continue
-      let ok = false
+    const { failed, fallbacks } = registerWithFallbacks(shortcuts, Object.keys(this.actions) as ShortcutAction[], (action, accelerator) => {
       try {
         const run = this.actions[action]
-        // Bound to Ctrl+C: selected text in a Meetingly window is copied instead (Windows gives the key to
+        // Bound to Ctrl+C: selected text in an app window is copied instead (Windows gives the key to
         // the shortcut, never to the window).
         const handler = isCopyChord(accelerator) ? () => void copyFocusedSelection().then((copied) => copied || run()) : run
-        ok = globalShortcut.register(accelerator, handler)
+        return globalShortcut.register(accelerator, handler)
       } catch {
-        ok = false
+        return false
       }
-      if (!ok) {
-        failed.push(action)
-        console.warn(`[shortcuts] could not register ${action} = ${accelerator}`)
-      }
-    }
-    this.deps.settings.setShortcutConflicts(failed)
+    })
+    this.deps.settings.setShortcutConflicts(failed, fallbacks)
     return failed
   }
 
